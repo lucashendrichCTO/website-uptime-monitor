@@ -23,7 +23,7 @@ call venv\Scripts\activate
 :: Check if requirements are installed
 echo Checking requirements...
 pip freeze > temp_requirements.txt
-findstr /i "flask requests python-dotenv" temp_requirements.txt > nul
+findstr /i "flask requests python-dotenv waitress" temp_requirements.txt > nul
 if errorlevel 1 (
     echo Installing requirements...
     pip install -r requirements.txt
@@ -35,14 +35,14 @@ if errorlevel 1 (
 )
 del temp_requirements.txt
 
-:: Start the Flask application in a new window
-start "Website Uptime Monitor" cmd /c "python app.py"
+:: Start the application with Waitress in a new window
+start "Website Uptime Monitor" cmd /c "waitress-serve --listen=127.0.0.1:8000 wsgi:app"
 
 :: Wait a moment for the server to start
 timeout /t 2 /nobreak > nul
 
 :: Open the browser
-start http://localhost:5000
+start http://localhost:8000
 
 echo.
 echo Application is running!
