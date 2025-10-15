@@ -20,6 +20,9 @@ if not exist "venv" (
 :: Activate virtual environment
 call venv\Scripts\activate
 
+:: Point Flask at the application factory entry point
+set FLASK_APP=uptime_monitor
+
 :: Check if requirements are installed
 echo Checking requirements...
 pip freeze > temp_requirements.txt
@@ -36,7 +39,7 @@ if errorlevel 1 (
 del temp_requirements.txt
 
 :: Start the Flask application in a new window
-start "Website Uptime Monitor" cmd /c "python app.py"
+start "Website Uptime Monitor" cmd /c "python -m flask run"
 
 :: Wait a moment for the server to start
 timeout /t 2 /nobreak > nul
