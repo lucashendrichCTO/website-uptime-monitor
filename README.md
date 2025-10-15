@@ -45,6 +45,20 @@ python app.py
 3. Wait for 10 minutes while the application monitors the website
 4. View the results showing the uptime percentage and other statistics
 
+## History retention
+
+The application keeps a bounded history of completed runs per URL so that memory
+usage remains predictable. By default up to 25 runs are retained for each
+address, with older entries being discarded. The JSON endpoints now include
+`last_run_timestamp` and `retention_size` fields to describe the freshness and
+volume of the retained history.
+
+Tune the retention policy with the following optional environment variables:
+
+- `MONITOR_HISTORY_LIMIT` – maximum number of runs to keep per URL (default: `25`)
+- `MONITOR_HISTORY_TTL_SECONDS` – drop runs older than the given number of seconds
+- `MONITOR_PRUNE_ON_ACCESS` – set to `false` to disable pruning when accessing endpoints
+
 ## Notes
 
 - The application checks the website every 30 seconds

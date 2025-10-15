@@ -156,8 +156,9 @@
 
         // Update chart with new data
         function updateChart(checkResults) {
-            const labels = checkResults.map(result => result.timestamp);
-            const data = checkResults.map(result => result.success ? 1 : 0);
+            const normalizedResults = Array.isArray(checkResults) ? checkResults : [];
+            const labels = normalizedResults.map(result => result.timestamp);
+            const data = normalizedResults.map(result => result.success ? 1 : 0);
             
             monitoringChart.data.labels = labels;
             monitoringChart.data.datasets[0].data = data;
@@ -233,7 +234,8 @@
                     // Fetch and display detailed results
                     const detailedResponse = await fetch(`/detailed_results?url=${encodeURIComponent(currentUrl)}`);
                     const detailedData = await detailedResponse.json();
-                    updateChart(detailedData);
+                    const checks = Array.isArray(detailedData) ? detailedData : (detailedData.checks || []);
+                    updateChart(checks);
                     
                     resultsDiv.classList.remove('hidden');
                 } else {
