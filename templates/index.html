@@ -104,9 +104,9 @@
         const progressBar = document.getElementById('progressBar');
         let startTime;
         let currentUrl;
+        let currentJobId = null;
         let monitoringChart = null;
 
-        // Initialize chart
         function initChart() {
             const ctx = document.getElementById('monitoringChart').getContext('2d');
             monitoringChart = new Chart(ctx, {
@@ -154,73 +154,82 @@
             });
         }
 
-        // Update chart with new data
         function updateChart(checkResults) {
             const labels = checkResults.map(result => result.timestamp);
             const data = checkResults.map(result => result.success ? 1 : 0);
-            
+
             monitoringChart.data.labels = labels;
             monitoringChart.data.datasets[0].data = data;
             monitoringChart.update();
         }
 
-        // Initialize chart when page loads
         initChart();
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const url = document.getElementById('url').value;
-            currentUrl = url;
+            const urlInput = document.getElementById('url').value;
             const duration = parseInt(document.getElementById('duration').value);
             const frequency = parseInt(document.getElementById('frequency').value);
-            
-            // Show status div and hide results
+
             statusDiv.classList.remove('hidden');
             resultsDiv.classList.add('hidden');
-            
-            // Reset progress bar
             progressBar.style.width = '0%';
+            document.getElementById('monitoringStatus').textContent = 'Monitoring in progress...';
             startTime = Date.now();
-            
+            currentJobId = null;
+            currentUrl = urlInput;
+
             try {
                 const response = await fetch('/monitor', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     },
-                    body: `url=${encodeURIComponent(url)}&duration=${duration}&frequency=${frequency}`
+                    body: `url=${encodeURIComponent(urlInput)}&duration=${duration}&frequency=${frequency}`
                 });
-                
+
                 const data = await response.json();
+
+                if (!response.ok) {
+                    document.getElementById('monitoringStatus').textContent = data.error || 'Error starting monitoring';
+                    return;
+                }
+
+                currentJobId = data.job_id;
+                currentUrl = data.url;
+
                 document.getElementById('monitoringUrl').textContent = data.url;
                 document.getElementById('monitoringDuration').textContent = data.duration;
                 document.getElementById('monitoringFrequency').textContent = data.frequency;
-                
-                // Start progress bar animation
-                const durationMs = duration * 60 * 1000; // Convert minutes to milliseconds
+
+                const durationMs = duration * 60 * 1000;
                 const interval = setInterval(() => {
                     const elapsed = Date.now() - startTime;
                     const progress = Math.min((elapsed / durationMs) * 100, 100);
                     progressBar.style.width = `${progress}%`;
-                    
+
                     if (progress >= 100) {
                         clearInterval(interval);
-                        checkResults();
+                        checkResults(currentJobId);
                     }
                 }, 1000);
-                
+
             } catch (error) {
                 console.error('Error:', error);
                 document.getElementById('monitoringStatus').textContent = 'Error starting monitoring';
             }
         });
 
-        async function checkResults() {
+        async function checkResults(jobId = currentJobId) {
+            if (!jobId) {
+                return;
+            }
+
             try {
-                const response = await fetch(`/results?url=${encodeURIComponent(currentUrl)}`);
+                const response = await fetch(`/results?job_id=${encodeURIComponent(jobId)}`);
                 const data = await response.json();
-                
-                if (data.uptime !== undefined) {
+
+                if (data && data.uptime !== undefined) {
                     document.getElementById('monitoringStatus').textContent = 'Monitoring complete';
                     document.getElementById('resultUrl').textContent = data.url;
                     document.getElementById('uptimePercentage').textContent = `${data.uptime.toFixed(2)}%`;
@@ -229,15 +238,14 @@
                     document.getElementById('resultDuration').textContent = data.duration;
                     document.getElementById('resultFrequency').textContent = data.frequency;
                     document.getElementById('timestamp').textContent = data.timestamp;
-                    
-                    // Fetch and display detailed results
-                    const detailedResponse = await fetch(`/detailed_results?url=${encodeURIComponent(currentUrl)}`);
+
+                    const detailedResponse = await fetch(`/detailed_results?job_id=${encodeURIComponent(jobId)}`);
                     const detailedData = await detailedResponse.json();
                     updateChart(detailedData);
-                    
+
                     resultsDiv.classList.remove('hidden');
-                } else {
-                    setTimeout(checkResults, 1000);
+                } else if (jobId === currentJobId) {
+                    setTimeout(() => checkResults(jobId), 1000);
                 }
             } catch (error) {
                 console.error('Error checking results:', error);
@@ -245,4 +253,4 @@
         }
     </script>
 </body>
-</html> 
+</html>
