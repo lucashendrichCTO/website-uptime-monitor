@@ -38,6 +38,7 @@
             <h1 class="text-4xl font-bold text-center text-blue-400 mb-8">Website Uptime Monitor</h1>
             
             <div class="dark-card rounded-lg shadow-lg p-6 mb-8">
+                <div id="formError" class="hidden mb-4 rounded-md border border-red-500 bg-red-900 bg-opacity-50 px-4 py-3 text-sm text-red-200"></div>
                 <form id="monitorForm" class="space-y-4">
                     <div>
                         <label for="url" class="block text-sm font-medium text-gray-300">Website URL</label>
@@ -99,12 +100,14 @@
 
     <script>
         const form = document.getElementById('monitorForm');
+        const formError = document.getElementById('formError');
         const statusDiv = document.getElementById('status');
         const resultsDiv = document.getElementById('results');
         const progressBar = document.getElementById('progressBar');
         let startTime;
         let currentUrl;
         let monitoringChart = null;
+        let progressInterval = null;
 
         // Initialize chart
         function initChart() {
@@ -169,19 +172,22 @@
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const url = document.getElementById('url').value;
-            currentUrl = url;
-            const duration = parseInt(document.getElementById('duration').value);
-            const frequency = parseInt(document.getElementById('frequency').value);
-            
-            // Show status div and hide results
-            statusDiv.classList.remove('hidden');
+            const url = document.getElementById('url').value.trim();
+            const duration = parseInt(document.getElementById('duration').value, 10);
+            const frequency = parseInt(document.getElementById('frequency').value, 10);
+
+            if (progressInterval) {
+                clearInterval(progressInterval);
+                progressInterval = null;
+            }
+
+            formError.classList.add('hidden');
+            formError.textContent = '';
+
+            statusDiv.classList.add('hidden');
             resultsDiv.classList.add('hidden');
-            
-            // Reset progress bar
             progressBar.style.width = '0%';
-            startTime = Date.now();
-            
+
             try {
                 const response = await fetch('/monitor', {
                     method: 'POST',
@@ -190,37 +196,62 @@
                     },
                     body: `url=${encodeURIComponent(url)}&duration=${duration}&frequency=${frequency}`
                 });
-                
+
                 const data = await response.json();
+
+                if (!response.ok) {
+                    formError.textContent = data.error || 'Failed to start monitoring';
+                    formError.classList.remove('hidden');
+                    return;
+                }
+
+                currentUrl = data.url;
+                startTime = Date.now();
+
                 document.getElementById('monitoringUrl').textContent = data.url;
                 document.getElementById('monitoringDuration').textContent = data.duration;
                 document.getElementById('monitoringFrequency').textContent = data.frequency;
-                
-                // Start progress bar animation
-                const durationMs = duration * 60 * 1000; // Convert minutes to milliseconds
-                const interval = setInterval(() => {
+                document.getElementById('monitoringStatus').textContent = 'Monitoring in progress...';
+                statusDiv.classList.remove('hidden');
+
+                const durationMs = duration * 60 * 1000;
+                progressInterval = setInterval(() => {
                     const elapsed = Date.now() - startTime;
                     const progress = Math.min((elapsed / durationMs) * 100, 100);
                     progressBar.style.width = `${progress}%`;
-                    
+
                     if (progress >= 100) {
-                        clearInterval(interval);
+                        clearInterval(progressInterval);
+                        progressInterval = null;
                         checkResults();
                     }
                 }, 1000);
-                
             } catch (error) {
                 console.error('Error:', error);
-                document.getElementById('monitoringStatus').textContent = 'Error starting monitoring';
+                formError.textContent = 'Error starting monitoring';
+                formError.classList.remove('hidden');
             }
         });
 
         async function checkResults() {
+            if (!currentUrl) {
+                return;
+            }
+
             try {
                 const response = await fetch(`/results?url=${encodeURIComponent(currentUrl)}`);
                 const data = await response.json();
-                
+
+                if (!response.ok) {
+                    formError.textContent = data.error || 'Error retrieving results';
+                    formError.classList.remove('hidden');
+                    document.getElementById('monitoringStatus').textContent = 'Unable to retrieve results';
+                    return;
+                }
+
                 if (data.uptime !== undefined) {
+                    formError.classList.add('hidden');
+                    formError.textContent = '';
                     document.getElementById('monitoringStatus').textContent = 'Monitoring complete';
                     document.getElementById('resultUrl').textContent = data.url;
                     document.getElementById('uptimePercentage').textContent = `${data.uptime.toFixed(2)}%`;
@@ -229,18 +260,27 @@
                     document.getElementById('resultDuration').textContent = data.duration;
                     document.getElementById('resultFrequency').textContent = data.frequency;
                     document.getElementById('timestamp').textContent = data.timestamp;
-                    
-                    // Fetch and display detailed results
+
                     const detailedResponse = await fetch(`/detailed_results?url=${encodeURIComponent(currentUrl)}`);
                     const detailedData = await detailedResponse.json();
+
+                    if (!detailedResponse.ok) {
+                        formError.textContent = detailedData.error || 'Error retrieving detailed results';
+                        formError.classList.remove('hidden');
+                        document.getElementById('monitoringStatus').textContent = 'Unable to retrieve detailed results';
+                        return;
+                    }
+
                     updateChart(detailedData);
-                    
                     resultsDiv.classList.remove('hidden');
                 } else {
                     setTimeout(checkResults, 1000);
                 }
             } catch (error) {
                 console.error('Error checking results:', error);
+                formError.textContent = 'Error checking results';
+                formError.classList.remove('hidden');
+                document.getElementById('monitoringStatus').textContent = 'Error checking results';
             }
         }
     </script>
