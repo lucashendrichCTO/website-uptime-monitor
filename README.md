@@ -24,10 +24,19 @@ python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 ```
 
-2. Install the required packages:
-```bash
-pip install -r requirements.txt
-```
+2. Install the dependencies you need:
+
+   - Application only:
+
+     ```bash
+     pip install -r requirements.txt
+     ```
+
+   - Application and automated tests:
+
+     ```bash
+     pip install -r requirements-dev.txt
+     ```
 
 ## Running the Application
 
@@ -37,6 +46,22 @@ pip install -r requirements.txt
 python app.py
 ```
 3. Open your web browser and navigate to `http://localhost:5000`
+
+## Running Tests
+
+1. Ensure the development dependencies are installed:
+
+   ```bash
+   pip install -r requirements-dev.txt
+   ```
+
+2. Run the automated test suite:
+
+   ```bash
+   pytest
+   ```
+
+The project CI pipeline runs the same command via the workflow defined in `.github/workflows/tests.yml`.
 
 ## Usage
 
