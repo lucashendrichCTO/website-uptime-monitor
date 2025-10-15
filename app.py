@@ -5,6 +5,8 @@ from datetime import datetime
 import threading
 import queue
 
+from url_validation import InvalidURLException, validate_and_normalize_url
+
 app = Flask(__name__)
 
 # Store monitoring results
@@ -61,50 +63,50 @@ def index():
 
 @app.route('/monitor', methods=['POST'])
 def monitor():
-    url = request.form.get('url')
+    url = request.form.get('url', '')
     duration = request.form.get('duration', type=int)
     frequency = request.form.get('frequency', type=int)
-    
-    if not url:
-        return jsonify({'error': 'URL is required'}), 400
-    
+
     if not duration or duration < 1 or duration > 60:
         return jsonify({'error': 'Duration must be between 1 and 60 minutes'}), 400
-    
+
     if not frequency or frequency < 10 or frequency > 10000:
         return jsonify({'error': 'Frequency must be between 10 and 10000 milliseconds'}), 400
-    
-    # Add http:// if not present
-    if not url.startswith(('http://', 'https://')):
-        url = 'http://' + url
-    
+
+    try:
+        normalized_url = validate_and_normalize_url(url)
+    except InvalidURLException as exc:
+        return jsonify({'error': str(exc)}), 400
+
     # Create a queue for the monitoring result
     result_queue = queue.Queue()
-    
+
     # Start monitoring in a separate thread
-    thread = threading.Thread(target=check_website, args=(url, duration, frequency, result_queue))
+    thread = threading.Thread(target=check_website, args=(normalized_url, duration, frequency, result_queue))
     thread.start()
-    
-    return jsonify({'message': 'Monitoring started', 'url': url, 'duration': duration, 'frequency': frequency})
+
+    return jsonify({'message': 'Monitoring started', 'url': normalized_url, 'duration': duration, 'frequency': frequency})
 
 @app.route('/results')
 def get_results():
-    url = request.args.get('url')
+    url = request.args.get('url', '')
     if url:
-        # Add http:// if not present
-        if not url.startswith(('http://', 'https://')):
-            url = 'http://' + url
-        return jsonify(monitoring_results.get(url, {}))
+        try:
+            normalized_url = validate_and_normalize_url(url)
+        except InvalidURLException as exc:
+            return jsonify({'error': str(exc)}), 400
+        return jsonify(monitoring_results.get(normalized_url, {}))
     return jsonify(monitoring_results)
 
 @app.route('/detailed_results')
 def get_detailed_results():
-    url = request.args.get('url')
+    url = request.args.get('url', '')
     if url:
-        # Add http:// if not present
-        if not url.startswith(('http://', 'https://')):
-            url = 'http://' + url
-        return jsonify(detailed_results.get(url, []))
+        try:
+            normalized_url = validate_and_normalize_url(url)
+        except InvalidURLException as exc:
+            return jsonify({'error': str(exc)}), 400
+        return jsonify(detailed_results.get(normalized_url, []))
     return jsonify(detailed_results)
 
 if __name__ == '__main__':
